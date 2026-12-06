@@ -5,7 +5,7 @@ A lightweight command-line file manager written in C.
 Create, delete, read, write, list, and search files directly from your terminal.
 
 ![Language: C](https://img.shields.io/badge/Language-C-blue)
-![Version: v0.3.0](https://img.shields.io/badge/Version-v0.3.0-green)
+![Version: v0.3.1](https://img.shields.io/badge/Version-v0.3.1-green)
 ![Status: In Development](https://img.shields.io/badge/Status-In%20Development-orange)
 
 ---
@@ -20,7 +20,9 @@ It is an ongoing learning project focused on improving C programming skills, fil
 
 The application includes a modular logging system that records file operations, errors, and application events with timestamps and log levels.
 
-Version v0.3.0 introduces improved error handling, safer file operations, input validation, and enhanced logger reliability.
+Version v0.3.0 introduced improved error handling, safer file operations, input validation, and enhanced logger reliability.
+
+Version v0.3.1 focuses on minor code refactoring, reducing code duplication through reusable helper functions and improving maintainability.
 
 ## Features
 
@@ -42,6 +44,7 @@ Version v0.3.0 introduces improved error handling, safer file operations, input 
 - **Detailed Error Handling** – Identify permission, opening, reading, writing, and closing errors.
 - **Unknown Command Handling** – Report and log unsupported commands.
 - **Logger Error Handling** – Report logging failures without terminating the application.
+- **Reusable Helper Functions** – Reduce code duplication and centralize operation reporting and permission checks.
 
 ## Project Structure
 
@@ -96,7 +99,7 @@ gcc -Wall -Wextra src/main.c src/file_ops.c src/logger.c -o file-manager.exe
 gcc -Wall -Wextra src/main.c src/file_ops.c src/logger.c -o file-manager
 ```
 
-Version v0.3.0 has been manually tested on Windows. Full cross-platform verification is planned for a future release.
+Version v0.3.1 has been manually tested on Windows. Full cross-platform verification is planned for a future release.
 
 ## Usage
 
@@ -207,6 +210,31 @@ The application uses enumerated error codes and standard C error-handling mechan
 
 Some error codes are reserved for future development.
 
+## Code Refactoring
+
+Version v0.3.1 introduces reusable helper functions to reduce repetitive code and improve source code organization.
+
+### Helper Functions
+
+| Function | Source File | Responsibility |
+|---|---|---|
+| `report_message()` | `main.c` | Centralize operation messages and logging |
+| `report_system_error()` | `main.c` | Report and log system error descriptions |
+| `report_input_error()` | `main.c` | Report and log standard input reading errors |
+| `is_permission_error()` | `file_ops.c` | Identify permission-related error codes |
+
+### Design Principles
+
+- **DRY (Don't Repeat Yourself)** – Reduce repeated code.
+- **Code Reusability** – Reuse common operations through helper functions.
+- **Separation of Concerns** – Separate reporting logic from command handling.
+- **Internal Linkage** – Use `static` functions to restrict internal helpers to their respective source files.
+- **Maintainability** – Centralize common logic to simplify future changes.
+
+This release focuses on internal code improvements without introducing new commands.
+
+Further architectural improvements are planned for v0.6.0.
+
 ## Logging System
 
 The application includes a modular logging system that records application events, file operations, and errors.
@@ -235,18 +263,18 @@ The application must be executed from the project root directory, and the `logs/
 ### Example Log Output
 
 ```text
-[2026-12-05 20:30:00] [INFO] Program started
-[2026-12-05 20:30:05] [INFO] File created successfully: test.txt
-[2026-12-05 20:30:10] [INFO] Content written successfully: test.txt
-[2026-12-05 20:30:15] [ERROR] File already exists: test.txt
-[2026-12-05 20:30:20] [INFO] File read successfully: test.txt
-[2026-12-05 20:30:25] [INFO] Search completed successfully: 'test.txt' for keyword 'Hello'
-[2026-12-05 20:30:30] [ERROR] Cannot delete a directory: src
-[2026-12-05 20:30:35] [ERROR] Unknown command: abc
-[2026-12-05 20:30:40] [ERROR] Input too long
-[2026-12-05 20:30:45] [INFO] Directory listed successfully: .
-[2026-12-05 20:30:50] [INFO] File deleted successfully: test.txt
-[2026-12-05 20:30:55] [INFO] Program terminated
+[2026-12-06 20:30:00] [INFO] Program started
+[2026-12-06 20:30:05] [INFO] File created successfully: test.txt
+[2026-12-06 20:30:10] [INFO] Content written successfully: test.txt
+[2026-12-06 20:30:15] [ERROR] File already exists: test.txt
+[2026-12-06 20:30:20] [INFO] File read successfully: test.txt
+[2026-12-06 20:30:25] [INFO] Search completed successfully: 'test.txt' for keyword 'Hello'
+[2026-12-06 20:30:30] [ERROR] Cannot delete a directory: src
+[2026-12-06 20:30:35] [ERROR] Unknown command: abc
+[2026-12-06 20:30:40] [ERROR] Input too long
+[2026-12-06 20:30:45] [INFO] Directory listed successfully: .
+[2026-12-06 20:30:50] [INFO] File deleted successfully: test.txt
+[2026-12-06 20:30:55] [INFO] Program terminated
 ```
 
 ### Logger Error Handling
@@ -279,7 +307,7 @@ Logger error: Failed to open log file
 
 ## Testing
 
-Version v0.3.0 has been manually tested for:
+Manual testing performed during v0.3.0 and v0.3.1 includes:
 
 - Basic file and directory operations
 - Existing file overwrite protection
@@ -291,6 +319,20 @@ Version v0.3.0 has been manually tested for:
 - Normal logging operations
 - Application continuity when the log file cannot be opened
 
+### Regression Testing
+
+Manual regression testing was performed after the v0.3.1 refactoring to check that existing functionality continued to work.
+
+Tests included:
+
+- Successful file operations
+- Common file operation errors
+- Missing command arguments
+- Keyword search with matching and non-matching results
+- System error reporting
+- Unknown command handling
+- Oversized input rejection
+
 The project was compiled using the `-Wall` and `-Wextra` compiler options.
 
 Automated testing and additional system-level error testing are planned for future releases.
@@ -301,9 +343,11 @@ Automated testing and additional system-level error testing are planned for futu
 - Filenames and directory paths containing spaces are not supported.
 - Keyword searches are limited to single-word input.
 - Long lines may affect keyword matching and reported line numbers.
+- Long log messages may be truncated by fixed-size buffers.
 - Directory creation and deletion commands are not supported.
 - The `logs/` directory is not created automatically.
 - Full cross-platform compatibility has not yet been verified.
+- Automated tests have not yet been implemented.
 
 These limitations are planned to be addressed in future releases.
 
@@ -314,6 +358,7 @@ These limitations are planned to be addressed in future releases.
 | v0.1.0 | Basic file operations and keyword search | Completed |
 | v0.2.0 | Logger system | Completed |
 | v0.3.0 | Error handling and file operation safety | Completed |
+| v0.3.1 | Minor refactoring and reusable helper functions | Completed |
 | v0.4.0 | Makefile, build automation, and cross-platform improvements | Planned |
 | v0.5.0 | Advanced command parsing and search | Planned |
 | v0.6.0 | Code refactoring and automated testing | Planned |
