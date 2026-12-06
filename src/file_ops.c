@@ -5,6 +5,10 @@
 #include <sys/stat.h>
 #include "../include/file_ops.h"
 
+// Check whether an error is permission-related
+static int is_permission_error(int error_number){
+    return error_number == EACCES || error_number == EPERM;
+}
 
 error_codes_t create_file(const char *filename){
 
@@ -14,7 +18,7 @@ error_codes_t create_file(const char *filename){
         if(errno == EEXIST){    // File already exists
             return FS_ERR_FILE_EXISTS;
         }
-        else if(errno == EACCES || errno == EPERM){ // Permission denied
+        else if(is_permission_error(errno)){ // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         return FS_ERR_FILE_OPEN;
@@ -53,7 +57,7 @@ error_codes_t delete_file(const char *filename){
         if(errno == ENOENT){ // File or directory not found
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno == EACCES || errno == EPERM){ // Permission denied
+        else if(is_permission_error(errno)){ // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else{ // Unhandled error
@@ -76,7 +80,7 @@ error_codes_t write_file(const char *filename, const char *content){
         }
     }
     else if(errno != ENOENT){ // Handle errors other than a missing file - Allow ENOENT because fopen() can create the file
-        if(errno == EACCES || errno == EPERM){
+        if(is_permission_error(errno)){
             return FS_ERR_PERMISSION_DENIED;
         } else {
             return FS_ERR_UNKNOWN;
@@ -89,7 +93,7 @@ error_codes_t write_file(const char *filename, const char *content){
         if(errno==ENOENT){   // File or directory not found  
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno==EACCES || errno == EPERM){   // Permission denied
+        else if(is_permission_error(errno)){   // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else{    // Unhandled error
@@ -114,7 +118,7 @@ error_codes_t read_file(const char *filename){
         if(errno == ENOENT){ // File or directory not found
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno == EACCES || errno == EPERM){ // Permission denied
+        else if(is_permission_error(errno)){ // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else{ // Unhandled error
@@ -132,7 +136,7 @@ error_codes_t read_file(const char *filename){
         if(errno == ENOENT){    // File or directory not found            
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno == EACCES || errno == EPERM){ // Permission denied
+        else if(is_permission_error(errno)){ // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else{   // Unhandled error
@@ -170,7 +174,7 @@ error_codes_t list_files(const char *path){
         if(errno == ENOENT){    // File or directory not found
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno == EACCES || errno == EPERM){     // Permission denied
+        else if(is_permission_error(errno)){     // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else if(errno == ENOTDIR){  // Path is not a directory
@@ -210,7 +214,7 @@ error_codes_t search_file(const char *filename,const char *keyword){
        if(errno == ENOENT){ // File or directory not found
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno == EACCES || errno == EPERM){ // Permission denied
+        else if(is_permission_error(errno)){ // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else{ // Unhandled error
@@ -227,7 +231,7 @@ error_codes_t search_file(const char *filename,const char *keyword){
         if(errno == ENOENT){ // File or directory not found
             return FS_ERR_FILE_NOT_FOUND;
         }
-        else if(errno == EACCES || errno == EPERM){ // Permission denied
+        else if(is_permission_error(errno)){ // Permission denied
             return FS_ERR_PERMISSION_DENIED;
         }
         else{ // Unhandled error
