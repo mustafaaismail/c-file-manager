@@ -4,6 +4,38 @@
 #include <errno.h>
 #include "../include/logger.h"
 
+// Report and log operation results
+static void report_message(log_level_t level, const char *message, const char *detail){
+    char log_buf[256];
+    printf("%s\n", message);
+    if(detail != NULL){ // Include additional details when available
+        snprintf(log_buf,sizeof(log_buf),"%s: %s",message,detail);
+        log_message(level, log_buf);
+    } else{
+        log_message(level, message);
+    }
+}
+
+// Report and log system errors
+static void report_system_error(const char *message, const char *detail, int error_number){
+    char log_buf[256];
+    const char *error_text = strerror(error_number);
+    printf("%s: %s\n", message, error_text);
+    if(detail != NULL){
+        snprintf(log_buf, sizeof(log_buf), "%s: %s - %s", message, detail, error_text);
+    }
+    else{
+        snprintf(log_buf, sizeof(log_buf), "%s: %s", message, error_text);
+    }
+    log_message(LOG_ERROR, log_buf);
+}
+
+// Report and log input reading errors
+static void report_input_error(void){
+    fprintf(stderr, "Error: Failed to read input\n");
+    log_message(LOG_ERROR, "Failed to read input");
+}
+
 
 int main(){
     char log_buf[256];
@@ -20,8 +52,7 @@ int main(){
         
         if(fgets(input, sizeof(input), stdin) == NULL){// Check for potentially oversized input
                 if(ferror(stdin)){  // Check for input reading errors
-                    fprintf(stderr, "Error: Failed to read input\n");
-                    log_message(LOG_ERROR, "Failed to read input");
+                    report_input_error();
                 } else {
                      log_message(LOG_INFO, "Input terminated");
                 }
@@ -30,8 +61,7 @@ int main(){
         if(strchr(input, '\n') == NULL && !feof(stdin)){    // Check for potentially oversized input
             int c = getchar();
             if(c == EOF && ferror(stdin)){ // Check for input reading errors
-            fprintf(stderr, "Error: Failed to read input\n");
-            log_message(LOG_ERROR, "Failed to read input");
+            report_input_error();
             break;
         }
             if(c != '\n' && c != EOF){  // Detect and reject oversized input
@@ -40,8 +70,7 @@ int main(){
                     c = getchar();               
                 }
                 if(c == EOF && ferror(stdin)){ // Check for errors while discarding input
-                    fprintf(stderr, "Error: Failed to read input\n");
-                    log_message(LOG_ERROR, "Failed to read input");
+                    report_input_error();
                     break;
                 }                    
                 printf("Error: Input too long\n");
@@ -69,35 +98,23 @@ int main(){
             if(param != NULL){
                 error_codes_t result = create_file(param);
                 if(result ==FS_SUCCESS){    // Successful creation
-                    printf("File created successfully\n");
-                    snprintf(log_buf,sizeof(log_buf), "File created successfully: %s", param);
-                    log_message(LOG_INFO,log_buf);
+                    report_message(LOG_INFO,"File created successfully", param);
                 }
 
                 else if(result == FS_ERR_FILE_EXISTS){  // File already exists
-                    printf("File already exists\n");
-                    snprintf(log_buf,sizeof(log_buf), "File already exists: %s", param);    
-                    log_message(LOG_ERROR, log_buf);
+                    report_message(LOG_ERROR,"File already exists", param);
                 }
                 else if(result == FS_ERR_FILE_CLOSE){ // File closing error
-                    printf("Failed to close file\n");
-                    snprintf(log_buf, sizeof(log_buf), "Failed to close file: %s", param);
-                    log_message(LOG_ERROR, log_buf);
+                    report_message(LOG_ERROR,"Failed to close file", param);
                 }
                 else if(result == FS_ERR_PERMISSION_DENIED){ // Permission denied
-                    printf("Permission denied\n");
-                    snprintf(log_buf, sizeof(log_buf), "Permission denied: %s", param);
-                    log_message(LOG_ERROR, log_buf);
+                    report_message(LOG_ERROR,"Permission denied", param);
                 }
                 else{   // Other creation errors
-                    int saved_errno = errno;
-                    printf("Failed to create file: %s\n", strerror(saved_errno));
-                    snprintf(log_buf, sizeof(log_buf), "Failed to create file: %s - %s", param, strerror(saved_errno));
-                    log_message(LOG_ERROR, log_buf);
+                    report_system_error("Failed to create file", param, errno);
                 }
             }else { // Missing filename
-                printf("error: NO filename specified!\n");
-                log_message(LOG_ERROR, "No filename specified");
+                report_message(LOG_ERROR,"No filename specified", NULL);
             }
         } 
 
@@ -106,75 +123,48 @@ int main(){
             if(param != NULL){
                 error_codes_t result =delete_file(param);
                    if(result ==FS_SUCCESS){ // Successful deletion
-                        printf("File deleted successfully\n");
-                        snprintf(log_buf,sizeof(log_buf),"File deleted successfully: %s", param);
-                        log_message(LOG_INFO,log_buf);
+                        report_message(LOG_INFO,"File deleted successfully", param);
                     }
                     else if(result == FS_ERR_FILE_NOT_FOUND){   // File not found
-                        printf("File not found\n");
-                        snprintf(log_buf, sizeof(log_buf), "File not found: %s", param);
-                        log_message(LOG_ERROR, log_buf);    
+                    	report_message(LOG_ERROR,"File not found", param);    
                     }
                     else if(result == FS_ERR_PERMISSION_DENIED){    //Access denied
-                        printf("Permission denied\n");
-                        snprintf(log_buf, sizeof(log_buf), "Permission denied: %s", param);
-                        log_message(LOG_ERROR, log_buf);        
+                        report_message(LOG_ERROR,"Permission denied", param);       
                     }
                     else if(result == FS_ERR_IS_DIRECTORY){
-                        printf("Cannot delete a directory\n");
-                        snprintf(log_buf,sizeof(log_buf),"Cannot delete a directory: %s",param);
-                        log_message(LOG_ERROR,log_buf);    
+                        report_message(LOG_ERROR,"Cannot delete a directory", param);    
                     }
                     else{  // Other deletion errors
-                         int saved_errno = errno;
-                        printf("Failed to delete file: %s\n",strerror(saved_errno));
-                        snprintf(log_buf,sizeof(log_buf),"Failed to delete file: %s - %s", param,strerror(saved_errno));
-                        log_message(LOG_ERROR, log_buf);
+                        report_system_error("Failed to delete file", param, errno);
                     }  
             } else {    // Missing filename
-                 printf("error: NO filename specified!\n");
-                 log_message(LOG_ERROR, "No filename specified");
+                report_message(LOG_ERROR,"No filename specified", NULL);
             }
         }
-
         // // Lists directory contents
         else if(strcmp(command, "list") ==0){
             error_codes_t result = list_files(param != NULL ? param : ".");// list_files(".") lists the contents of the current directory
 
             if(result == FS_SUCCESS){   // Successful directory listing
-                printf("Directory listed successfully\n");
-                snprintf(log_buf, sizeof(log_buf), "Directory listed successfully: %s", param != NULL ? param : ".");
-                log_message(LOG_INFO,log_buf);
+                report_message(LOG_INFO,"Directory listed successfully", param != NULL ? param : ".");
             }
             else if(result == FS_ERR_FILE_NOT_FOUND){    // File or directory not found
-                printf("File or directory not found\n");
-                snprintf(log_buf,sizeof(log_buf),"File or directory not found: %s", param != NULL ? param : ".");
-                log_message(LOG_ERROR,log_buf);
+                report_message(LOG_ERROR,"File or directory not found", param != NULL ? param : ".");
             }
             else if(result == FS_ERR_PERMISSION_DENIED){     // Access denied
-                printf("Permission denied\n");
-                snprintf(log_buf,sizeof(log_buf),"Permission denied: %s", param != NULL ? param : ".");
-                log_message(LOG_ERROR,log_buf);
+                report_message(LOG_ERROR,"Permission denied", param != NULL ? param : ".");
             }
             else if(result ==FS_ERR_NOT_DIRECTORY){      // Path is not a directory
-                printf("Path is not a directory\n");
-                snprintf(log_buf,sizeof(log_buf),"Path is not a directory: %s", param != NULL ? param : ".");
-                log_message(LOG_ERROR,log_buf);
+                report_message(LOG_ERROR,"Path is not a directory", param != NULL ? param : ".");
             }
             else if(result == FS_ERR_DIR_READ){    // Directory reading error
-                printf("Failed to read directory\n");
-               snprintf(log_buf,sizeof(log_buf),"Failed to read directory: %s", param != NULL ? param : ".");
-                log_message(LOG_ERROR,log_buf);
+                report_message(LOG_ERROR,"Failed to read directory", param != NULL ? param : ".");
            }
             else if(result ==FS_ERR_DIR_CLOSE){    // Directory closing error
-                printf("Failed to close directory\n");
-                snprintf(log_buf,sizeof(log_buf),"Failed to close directory: %s", param != NULL ? param : ".");
-                log_message(LOG_ERROR,log_buf);
+                report_message(LOG_ERROR,"Failed to close directory", param != NULL ? param : ".");
             }
             else{   // Other directory listing errors
-                printf("Failed to list directory\n");
-                snprintf(log_buf, sizeof(log_buf), "Failed to list directory: %s", param != NULL ? param : "."); 
-                log_message(LOG_ERROR,log_buf);     
+                report_message(LOG_ERROR,"Failed to list directory", param != NULL ? param : ".");  
             }
         }
         
@@ -184,47 +174,31 @@ int main(){
             if(param != NULL && content != NULL){
                    error_codes_t result = write_file(param, content);
                    if(result == FS_SUCCESS){    // Successful write
-                        printf("Content written successfully\n");
-                        snprintf(log_buf,sizeof(log_buf),"Content written successfully: %s", param);
-                        log_message(LOG_INFO,log_buf);
+                        report_message(LOG_INFO,"Content written successfully", param);
                    } 
                    else if(result == FS_ERR_FILE_NOT_FOUND){    // File or directory not found
-                        printf("File or directory not found\n");
-                        snprintf(log_buf,sizeof(log_buf),"File or directory not found: %s",param);
-                        log_message(LOG_ERROR,log_buf);
+                        report_message(LOG_ERROR,"File or directory not found", param);     
                    }
                    else if(result == FS_ERR_PERMISSION_DENIED){     // Access denied
-                        printf("Permission denied\n");
-                        snprintf(log_buf,sizeof(log_buf),"Permission denied: %s",param);
-                        log_message(LOG_ERROR,log_buf);
+                        report_message(LOG_ERROR,"Permission denied", param);
                    }
                    else if(result == FS_ERR_IS_DIRECTORY){      // Directory writing not allowed
-                        printf("Cannot write to a directory\n");
-                        snprintf(log_buf,sizeof(log_buf),"Cannot write to a directory: %s",param);
-                        log_message(LOG_ERROR,log_buf);
+                        report_message(LOG_ERROR,"Cannot write to a directory", param);    
                    }
                    else if(result == FS_ERR_FILE_WRITE){    // File writing error
-                        printf("Failed to write to file\n");
-                       snprintf(log_buf,sizeof(log_buf),"Failed to write to file: %s",param);
-                        log_message(LOG_ERROR,log_buf);
+                        report_message(LOG_ERROR,"Failed to write to file", param);    
                    }
                    else if(result == FS_ERR_FILE_CLOSE){    // File closing error
-                        printf("Failed to close file\n");
-                        snprintf(log_buf,sizeof(log_buf),"Failed to close file: %s",param);
-                        log_message(LOG_ERROR,log_buf);
+                        report_message(LOG_ERROR,"Failed to close file", param);   
                    }   
                    else{    // Other write errors
-                    printf("Failed to write to file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to write to file: %s", param);
-                    log_message(LOG_ERROR,log_buf);
+                        report_message(LOG_ERROR,"Failed to write to file", param);
                    }
             } else {
                     if(param == NULL){
-                        printf("error: No filename specified\n");
-                        log_message(LOG_ERROR,"No filename specified");
+                        report_message(LOG_ERROR,"No filename specified", NULL);
                     } else {
-                        printf("error: No content specified\n");
-                        log_message(LOG_ERROR,"No content specified");
+                        report_message(LOG_ERROR,"No content specified", NULL);
                     }                    
             }
         }
@@ -234,43 +208,28 @@ int main(){
             if(param != NULL){
               error_codes_t result = read_file(param);
                 if(result == FS_SUCCESS){
-                    printf("File read successfully\n");
-                    snprintf(log_buf,sizeof(log_buf),"File read successfully: %s", param);
-                    log_message(LOG_INFO,log_buf);               
+                    report_message(LOG_INFO, "File read successfully", param);
                 }
                 else if(result == FS_ERR_FILE_NOT_FOUND){
-                    printf("File not found\n");
-                    snprintf(log_buf,sizeof(log_buf),"File not found: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"File not found", param);
                 }
                 else if(result == FS_ERR_PERMISSION_DENIED){
-                    printf("Permission denied\n");
-                    snprintf(log_buf,sizeof(log_buf),"Permission denied: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Permission denied", param);
                 }
                 else if(result == FS_ERR_IS_DIRECTORY){     // Directory reading not allowed
-                    printf("Cannot read a directory\n");
-                    snprintf(log_buf,sizeof(log_buf),"Cannot read a directory: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Cannot read a directory", param);
                 }
                 else if(result == FS_ERR_FILE_READ){    // File reading error
-                    printf("Failed to read file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to read file: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    	report_message(LOG_ERROR,"Failed to read file", param);
                 }   
                 else if(result == FS_ERR_FILE_CLOSE){   // File closing error
-                    printf("Failed to close file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to close file: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Failed to close file", param);
                 }   
                 else{       // Other file reading errors
-                    printf("Failed to read file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to read file: %s", param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Failed to read file", param);
                 }        
             } else {
-                printf("error: NO filename specified!\n");
-                log_message(LOG_ERROR,"No filename specified");
+                report_message(LOG_ERROR,"No filename specified", NULL);
             }
         }
         
@@ -280,47 +239,33 @@ int main(){
             if(param != NULL && keyword != NULL){
                 error_codes_t result = search_file(param,keyword);
                 if(result == FS_SUCCESS){   // Successful search
-                    printf("Search completed successfully\n");
-                    snprintf(log_buf,sizeof(log_buf),"Search completed successfully: '%s' for keyword '%s'", param , keyword);
-                    log_message(LOG_INFO,log_buf);
+                    snprintf(log_buf, sizeof(log_buf), "'%s' for keyword '%s'", param, keyword);
+                    report_message(LOG_INFO, "Search completed successfully", log_buf);
                 }
                 else if(result == FS_ERR_FILE_NOT_FOUND){   // File not found
-                    printf("File not found\n");
-                    snprintf(log_buf,sizeof(log_buf),"File not found: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"File not found", param);
                 }
                 else if(result == FS_ERR_PERMISSION_DENIED){    // Access denied
-                    printf("Permission denied\n");
-                    snprintf(log_buf,sizeof(log_buf),"Permission denied: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Permission denied", param);
                 }
                 else if(result == FS_ERR_IS_DIRECTORY){     // Directory searching not allowed
-                    printf("Cannot search a directory\n");
-                    snprintf(log_buf,sizeof(log_buf),"Cannot search a directory: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Cannot search a directory", param);
                 }
                 else if(result == FS_ERR_FILE_READ){    // File reading error
-                    printf("Failed to read file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to read file: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                    report_message(LOG_ERROR,"Failed to read file", param);
                 }
                 else if(result == FS_ERR_FILE_CLOSE){   // File closing error
-                    printf("Failed to close file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to close file: %s",param);
-                    log_message(LOG_ERROR,log_buf);
+                   report_message(LOG_ERROR,"Failed to close file", param);
                 } 
                 else {      // Other search errors
-                    printf("Failed to search file\n");
-                    snprintf(log_buf,sizeof(log_buf),"Failed to search file: '%s' for keyword '%s'", param, keyword);
-                    log_message(LOG_ERROR,log_buf);
+                    snprintf(log_buf, sizeof(log_buf), "'%s' for keyword '%s'", param, keyword);
+                    report_message(LOG_ERROR, "Failed to search file", log_buf);
                 }
             } else {
                 if(param == NULL){
-                    printf("error: filename missing!\n");
-                    log_message(LOG_ERROR,"No filename specified");
+                    report_message(LOG_ERROR,"No filename specified", NULL);
                 } else {
-                    printf("error: keyword missing!\n");
-                    log_message(LOG_ERROR,"No keyword specified");
+                    report_message(LOG_ERROR,"No keyword specified", NULL);
                 }
             }
         }
@@ -332,4 +277,3 @@ int main(){
     }
     return 0;
 }
-
